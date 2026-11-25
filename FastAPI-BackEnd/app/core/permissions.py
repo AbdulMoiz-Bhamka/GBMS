@@ -25,6 +25,10 @@ PERMISSION_LABELS = {
     "purchasing.submit": "Submit purchase orders",
     "purchasing.cancel": "Cancel purchase orders",
     "inventory.barcode.manage": "Generate and manage finished-garment barcodes",
+    "inventory.material.scan": "Scan raw material labels",
+    "inventory.material.request": "Request a remaining-material label",
+    "inventory.cutting_box.request": "Request a cutting output box label",
+    "inventory.material_request.review": "Review material barcode requests and print labels",
 }
 
 WORKER_ROLE = "WORKER"
@@ -56,6 +60,7 @@ COMPANY_ADMIN_PERMISSIONS = frozenset(
         "purchasing.submit",
         "purchasing.cancel",
         "inventory.barcode.manage",
+        "inventory.material_request.review",
     }
 )
 LEGACY_INVENTORY_PERMISSIONS = frozenset(
@@ -67,7 +72,12 @@ def effective_permissions(role_name, configured, assigned=()):
     if role_name == "SUPER_ADMIN":
         return list(ALL_PERMISSIONS)
     if role_name == WORKER_ROLE:
-        return ["dashboard.view"]
+        worker_allowed = {
+            "inventory.material.scan",
+            "inventory.material.request",
+            "inventory.cutting_box.request",
+        }
+        return sorted({"dashboard.view", *(set(assigned) & worker_allowed)}) if configured else ["dashboard.view"]
     if role_name == "COMPANY_ADMIN":
         # A company's primary administrator is its owner-level account. Keep
         # its access stable even if an older account was initialized with an

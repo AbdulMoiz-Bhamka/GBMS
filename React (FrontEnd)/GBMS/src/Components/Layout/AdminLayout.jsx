@@ -3,9 +3,13 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
+import { useAuth } from '../../auth/useAuth'
 
 export default function AdminLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false)
+    const { user } = useAuth()
+
+    if (user?.role_name === 'WORKER') return <Outlet />
 
     return (
         <div className="flex min-h-screen overflow-x-hidden bg-[#f7f9fa]">

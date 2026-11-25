@@ -6,6 +6,11 @@ import { usersService } from '../../services/usersService'
 const blankForm = () => ({
   username: '', full_name: '', email: '', password: '', role_name: 'INVENTORY_USER', permission_codes: ['inventory.view'],
 })
+const workerPermissionCodes = new Set([
+  'inventory.material.scan',
+  'inventory.material.request',
+  'inventory.cutting_box.request',
+])
 
 export default function UsersPage() {
   const { user } = useAuth()
@@ -86,12 +91,15 @@ export default function UsersPage() {
   }
 
   const togglePermission = (code) => {
-    setForm((current) => ({
-      ...current,
-      permission_codes: current.permission_codes.includes(code)
-        ? current.permission_codes.filter((item) => item !== code)
-        : [...current.permission_codes, code],
-    }))
+    setForm((current) => {
+      const selected = new Set(current.permission_codes)
+      if (code === 'inventory.material.scan' && selected.has(code)
+          && [...selected].some((item) => item === 'inventory.material.request' || item === 'inventory.cutting_box.request')) return current
+      if (selected.has(code)) selected.delete(code)
+      else selected.add(code)
+      if (code !== 'inventory.material.scan' && (code === 'inventory.material.request' || code === 'inventory.cutting_box.request')) selected.add('inventory.material.scan')
+      return { ...current, permission_codes: [...selected] }
+    })
   }
 
   const saveUser = async (event) => {
@@ -106,12 +114,12 @@ export default function UsersPage() {
     }
     if (canEditAccess && (user?.user_id !== editingUser?.user_id)) {
       payload.role_name = form.role_name
-      payload.permission_codes = form.role_name === 'WORKER' ? [] : form.permission_codes
+      payload.permission_codes = form.permission_codes
     }
     if (!editingUser) {
       payload.password = form.password
       payload.role_name = form.role_name
-        payload.permission_codes = form.role_name === 'WORKER' ? [] : form.permission_codes
+      payload.permission_codes = form.permission_codes
     }
     try {
       if (editingUser) {
@@ -216,7 +224,14 @@ export default function UsersPage() {
               {!editingUser && <label className="text-sm font-medium">Temporary password<input required type="password" minLength={12} maxLength={128} autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100" /><span className="mt-1 block text-xs font-normal text-slate-500">At least 12 characters. Share it securely with the user.</span></label>}
               {canEditAccess && <label className="text-sm font-medium">Role<select value={form.role_name} onChange={(event) => { const roleName = event.target.value; setForm({ ...form, role_name: roleName, permission_codes: roleName === 'WORKER' ? [] : form.permission_codes }) }} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100">{options.roles.map((role) => <option key={role} value={role}>{role === 'WORKER' ? 'Worker' : role.replaceAll('_', ' ')}</option>)}</select></label>}
             </div>
-            {canEditAccess && form.role_name === 'WORKER' && <p className="rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800">Worker accounts can only open their personal dashboard. Attendance, work hours, and salary tracking will be added later.</p>}
+            {canEditAccess && form.role_name === 'WORKER' && <fieldset>
+              <legend className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={17} className="text-sky-700" /> Worker operations</legend>
+              <p className="mt-1 text-xs text-slate-500">Workers can scan and submit requests only. Inventory staff must review requests and print labels.</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {options.permissions.filter(({ code }) => workerPermissionCodes.has(code)).map(({ code, label }) => <label key={code} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-sm hover:bg-slate-50"><input type="checkbox" checked={form.permission_codes.includes(code)} onChange={() => togglePermission(code)} className="checkbox checkbox-sm checkbox-primary" /><span>{label}</span></label>)}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Worker mode is available in this browser app. Attendance, work hours, and salary tracking are not part of this release.</p>
+            </fieldset>}
             {canEditAccess && form.role_name !== 'WORKER' && <fieldset>
               <legend className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={17} className="text-sky-700" /> Permissions</legend>
               <p className="mt-1 text-xs text-slate-500">Choose only the work this user needs. The dashboard and navigation follow these permissions.</p>

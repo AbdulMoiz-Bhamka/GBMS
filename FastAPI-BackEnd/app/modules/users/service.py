@@ -223,11 +223,16 @@ def create_company_user(actor, company_id, payload):
     permissions_configured = payload.role_name != "COMPANY_ADMIN"
     if payload.role_name == "COMPANY_ADMIN":
         permissions = set()
-    if payload.role_name == "WORKER" and permissions:
-        raise HTTPException(
-            status_code=422,
-            detail="Worker accounts can only access their dashboard.",
-        )
+    if payload.role_name == "WORKER":
+        worker_permissions = {
+            "inventory.material.scan",
+            "inventory.material.request",
+            "inventory.cutting_box.request",
+        }
+        if not permissions.issubset(worker_permissions):
+            raise HTTPException(status_code=422, detail="Worker accounts can only receive scan and request permissions.")
+        if permissions.intersection(worker_permissions - {"inventory.material.scan"}) and "inventory.material.scan" not in permissions:
+            raise HTTPException(status_code=422, detail="Workers who submit material requests must also have permission to scan labels.")
     try:
         with database_connection() as connection, database_cursor(connection) as cursor:
             company = cursor.execute(
@@ -297,11 +302,16 @@ def update_company_user(actor, company_id, user_id, payload):
     if permission_codes is not None or role_name is not None:
         _require(actor, "users.assign_role")
     permissions = _validate_grant(actor, permission_codes) if permission_codes is not None else None
-    if role_name == "WORKER" and permissions:
-        raise HTTPException(
-            status_code=422,
-            detail="Worker accounts can only access their dashboard.",
-        )
+    if role_name == "WORKER" and permissions is not None:
+        worker_permissions = {
+            "inventory.material.scan",
+            "inventory.material.request",
+            "inventory.cutting_box.request",
+        }
+        if not permissions.issubset(worker_permissions):
+            raise HTTPException(status_code=422, detail="Worker accounts can only receive scan and request permissions.")
+        if permissions.intersection(worker_permissions - {"inventory.material.scan"}) and "inventory.material.scan" not in permissions:
+            raise HTTPException(status_code=422, detail="Workers who submit material requests must also have permission to scan labels.")
     if role_name is not None and permission_codes is None:
         raise HTTPException(
             status_code=422,

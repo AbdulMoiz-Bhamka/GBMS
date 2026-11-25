@@ -609,9 +609,6 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PurchaseOrders') AND name = N'UQ_PurchaseOrders_Company_OrderID')
     CREATE UNIQUE INDEX UQ_PurchaseOrders_Company_OrderID ON dbo.PurchaseOrders(CompanyID, PurchaseOrderID);
 GO
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PurchaseOrderItems') AND name = N'UQ_PurchaseOrderItems_Company_ItemID')
-    CREATE UNIQUE INDEX UQ_PurchaseOrderItems_Company_ItemID ON dbo.PurchaseOrderItems(CompanyID,PurchaseOrderItemID);
-GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PurchaseOrders') AND name = N'IX_PurchaseOrders_Company_Date')
     CREATE INDEX IX_PurchaseOrders_Company_Date ON dbo.PurchaseOrders(CompanyID, OrderDate DESC, PurchaseOrderID DESC);
 GO
@@ -644,6 +641,9 @@ BEGIN
         CONSTRAINT CK_PurchaseOrderItems_Total CHECK (LineTotal >= 0)
     );
 END;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PurchaseOrderItems') AND name = N'UQ_PurchaseOrderItems_Company_ItemID')
+    CREATE UNIQUE INDEX UQ_PurchaseOrderItems_Company_ItemID ON dbo.PurchaseOrderItems(CompanyID,PurchaseOrderItemID);
 GO
 IF COL_LENGTH(N'dbo.PurchaseOrderItems', N'VariantDesign') IS NULL
     ALTER TABLE dbo.PurchaseOrderItems ADD VariantDesign NVARCHAR(100) NULL;

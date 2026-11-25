@@ -28,3 +28,9 @@ test('navigation hides modules without permission and never shows tenant modules
     role_name: 'SUPER_ADMIN', company_id: null, permissions: ['inventory.view'],
   }), [])
 })
+
+test('material request review navigation requires the explicit reviewer permission', () => {
+  assert.deepEqual(visibleCompanyModulePaths({
+    role_name: 'INVENTORY_USER', company_id: 41, permissions: ['inventory.material_request.review'],
+  }), ['/material-requests'])
+})

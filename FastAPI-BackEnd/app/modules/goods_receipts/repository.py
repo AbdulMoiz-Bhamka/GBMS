@@ -71,9 +71,10 @@ def create_receipt_item(cursor, company_id, receipt_id, purchase_order_id,
 
 def get_product_for_update(cursor, company_id, product_id):
     return cursor.execute(
-        """SELECT ProductType,QuantityOnHand,IsActive
-             FROM dbo.Products WITH (UPDLOCK,ROWLOCK)
-            WHERE CompanyID=? AND ProductID=?""", company_id, product_id
+        """SELECT p.ProductType,p.QuantityOnHand,p.IsActive,u.UnitCode
+             FROM dbo.Products p WITH (UPDLOCK,ROWLOCK)
+             JOIN dbo.UnitsOfMeasure u ON u.UnitID=p.UnitID
+            WHERE p.CompanyID=? AND p.ProductID=?""", company_id, product_id
     ).fetchone()
 
 
@@ -144,9 +145,44 @@ def insert_barcode(cursor, company_id, barcode_value, lot_id, actor_id):
     )
 
 
+def create_handling_unit(cursor, company_id, lot_id, product_id, quantity, unit_code, actor_id):
+    return cursor.execute(
+        """INSERT INTO dbo.MaterialHandlingUnits
+           (CompanyID,MaterialLotID,ProductID,HandlingUnitType,OriginalQuantity,Quantity,UnitCode,Status,CreatedByUserID)
+           OUTPUT INSERTED.HandlingUnitID VALUES(?,?,?,N'ORIGINAL',?,?,?,N'ACTIVE',?)""",
+        company_id, lot_id, product_id, quantity, quantity, unit_code, actor_id,
+    ).fetchone()[0]
+
+
+def insert_handling_barcode(cursor, company_id, barcode_value, handling_unit_id, actor_id):
+    cursor.execute(
+        """INSERT INTO dbo.BarcodeRegistry(CompanyID,BarcodeValue,EntityType,HandlingUnitID,CreatedByUserID)
+           VALUES(?, ?, N'MATERIAL_HANDLING_UNIT', ?, ?)""",
+        company_id, barcode_value, handling_unit_id, actor_id,
+    )
+
+
+def list_handling_unit_labels(cursor, company_id, lot_id):
+    return cursor.execute(
+        """SELECT b.BarcodeValue,h.HandlingUnitID,h.HandlingUnitType,h.Quantity,h.UnitCode,
+                  p.SKU,p.ProductName,l.LotNumber,s.SupplierName,po.PurchaseOrderNumber,r.ReceiptNumber,c.CompanyName
+             FROM dbo.MaterialHandlingUnits h
+             JOIN dbo.BarcodeRegistry b ON b.CompanyID=h.CompanyID AND b.HandlingUnitID=h.HandlingUnitID
+             JOIN dbo.Products p ON p.CompanyID=h.CompanyID AND p.ProductID=h.ProductID
+             JOIN dbo.MaterialLots l ON l.CompanyID=h.CompanyID AND l.MaterialLotID=h.MaterialLotID
+             JOIN dbo.GoodsReceipts r ON r.CompanyID=l.CompanyID AND r.GoodsReceiptID=l.GoodsReceiptID
+             JOIN dbo.Suppliers s ON s.CompanyID=r.CompanyID AND s.SupplierID=r.SupplierID
+             JOIN dbo.PurchaseOrders po ON po.CompanyID=r.CompanyID AND po.PurchaseOrderID=r.PurchaseOrderID
+             JOIN dbo.Companies c ON c.CompanyID=h.CompanyID
+            WHERE h.CompanyID=? AND h.MaterialLotID=? AND h.HandlingUnitType IN(N'ORIGINAL',N'REMAINDER',N'CUTTING_OUTPUT')
+              AND b.EntityType=N'MATERIAL_HANDLING_UNIT'
+            ORDER BY h.HandlingUnitID""", company_id, lot_id,
+    ).fetchall()
+
+
 def get_barcode_entity(cursor, company_id, barcode_value):
     return cursor.execute(
-        """SELECT EntityType,ProductID,MaterialLotID,ProductionBatchID,BundleID
+        """SELECT EntityType,ProductID,MaterialLotID,ProductionBatchID,BundleID,HandlingUnitID
              FROM dbo.BarcodeRegistry WHERE CompanyID=? AND BarcodeValue=?""",
         company_id, barcode_value
     ).fetchone()
@@ -154,17 +190,22 @@ def get_barcode_entity(cursor, company_id, barcode_value):
 
 def get_lot_barcode_record(cursor, company_id, lot_id):
     return cursor.execute(
-        """SELECT b.BarcodeValue,l.MaterialLotID,l.LotNumber,l.ProductID,p.SKU,p.ProductName,
+        """SELECT TOP (1) b.BarcodeValue,l.MaterialLotID,l.LotNumber,l.ProductID,p.SKU,p.ProductName,
                   s.SupplierName,po.PurchaseOrderNumber,r.ReceiptNumber,l.OriginalQuantity,
                   l.RemainingQuantity,u.UnitCode,c.CompanyName
-             FROM dbo.BarcodeRegistry b
-             JOIN dbo.MaterialLots l ON l.CompanyID=b.CompanyID AND l.MaterialLotID=b.MaterialLotID
+             FROM dbo.MaterialLots l
+             JOIN dbo.BarcodeRegistry b ON b.CompanyID=l.CompanyID AND (
+                 (b.EntityType=N'MATERIAL_LOT' AND b.MaterialLotID=l.MaterialLotID) OR
+                 (b.EntityType=N'MATERIAL_HANDLING_UNIT' AND EXISTS (
+                    SELECT 1 FROM dbo.MaterialHandlingUnits hu WHERE hu.CompanyID=b.CompanyID
+                      AND hu.HandlingUnitID=b.HandlingUnitID AND hu.MaterialLotID=l.MaterialLotID AND hu.HandlingUnitType=N'ORIGINAL')))
              JOIN dbo.Products p ON p.CompanyID=l.CompanyID AND p.ProductID=l.ProductID
              JOIN dbo.GoodsReceipts r ON r.CompanyID=l.CompanyID AND r.GoodsReceiptID=l.GoodsReceiptID
              JOIN dbo.Suppliers s ON s.CompanyID=r.CompanyID AND s.SupplierID=r.SupplierID
              JOIN dbo.PurchaseOrders po ON po.CompanyID=r.CompanyID AND po.PurchaseOrderID=r.PurchaseOrderID
              JOIN dbo.UnitsOfMeasure u ON u.UnitID=p.UnitID
              JOIN dbo.Companies c ON c.CompanyID=l.CompanyID
-            WHERE b.CompanyID=? AND b.EntityType=N'MATERIAL_LOT' AND l.MaterialLotID=?""",
+            WHERE l.CompanyID=? AND l.MaterialLotID=?
+            ORDER BY CASE WHEN b.EntityType=N'MATERIAL_HANDLING_UNIT' THEN 0 ELSE 1 END,b.BarcodeRegistryID""",
         company_id, lot_id
     ).fetchone()

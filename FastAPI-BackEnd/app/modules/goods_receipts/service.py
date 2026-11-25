@@ -1,7 +1,7 @@
 """PO-linked receipts create identifiable lots and stock ledger entries atomically."""
 import base64
 import secrets
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 from uuid import uuid4
 
 import barcode
@@ -18,12 +18,42 @@ def _lot_number(company_id, receipt_id, line_number):
     return f"LOT-{company_id:04d}-{receipt_id:08d}-{line_number:03d}"
 
 
+def _unit_quantities(quantity, package_count):
+    each = (Decimal(quantity) / package_count).quantize(Decimal("0.001"), rounding=ROUND_DOWN)
+    if each <= 0:
+        raise HTTPException(422, "Package count is too high for the received quantity precision.")
+    values = [each] * (package_count - 1)
+    values.append(Decimal(quantity) - each * (package_count - 1))
+    return values
+
+
+def _serialize_handling_labels(rows):
+    labels = []
+    for row in rows:
+        svg = barcode.get("code128", row[0], writer=SVGWriter()).render(
+            writer_options={"module_width": 0.28, "module_height": 18, "quiet_zone": 4,
+                           "font_size": 9, "text_distance": 2, "background": "white", "foreground": "black"}
+        )
+        labels.append({"barcode_value": row[0], "handling_unit_id": row[1], "handling_unit_type": row[2],
+                       "quantity": row[3], "unit_code": row[4], "sku": row[5], "product_name": row[6],
+                       "lot_number": row[7], "supplier_name": row[8], "purchase_order_number": row[9],
+                       "receipt_number": row[10], "company_name": row[11],
+                       "barcode_svg_base64": base64.b64encode(svg).decode("ascii")})
+    return labels
+
+
+def _labels_for_receipt(cursor, company_id, lines):
+    return {row[5]: _serialize_handling_labels(repository.list_handling_unit_labels(cursor, company_id, row[5]))
+            for row in lines}
+
+
 def create_receipt(company_id, actor_id, payload):
     with database_connection() as connection, database_cursor(connection) as cursor:
         prior = repository.get_receipt_by_key(cursor, company_id, payload.idempotency_key)
         if prior:
             header, lines = repository.receipt_details(cursor, company_id, prior[0])
-            return serialize_receipt(header, lines, already_processed=True)
+            return serialize_receipt(header, lines, already_processed=True,
+                                     handling_labels=_labels_for_receipt(cursor, company_id, lines))
         order = repository.get_order_for_update(cursor, company_id, payload.purchase_order_id)
         if not order:
             raise HTTPException(404, "Purchase order not found for this company.")
@@ -72,8 +102,13 @@ def create_receipt(company_id, actor_id, payload):
                     created_by_user_id=actor_id, notes=item.notes or payload.notes,
                     idempotency_key=uuid4(), material_lot_id=lot_id, goods_receipt_id=receipt_id,
                 )
-                barcode_value = f"GBMS{company_id:06X}LOT{secrets.token_hex(8).upper()}"
-                repository.insert_barcode(cursor, company_id, barcode_value, lot_id, actor_id)
+                for package_quantity in _unit_quantities(item.received_quantity, item.package_count):
+                    handling_unit_id = repository.create_handling_unit(
+                        cursor, company_id, lot_id, item.product_id, package_quantity,
+                        product[3], actor_id,
+                    )
+                    barcode_value = f"GBMS{company_id:06X}HU{secrets.token_hex(8).upper()}"
+                    repository.insert_handling_barcode(cursor, company_id, barcode_value, handling_unit_id, actor_id)
 
             refreshed_lines = repository.list_order_lines(cursor, company_id, payload.purchase_order_id)
             # row[11] = total received so far, row[8] = ordered quantity
@@ -91,15 +126,17 @@ def create_receipt(company_id, actor_id, payload):
                     next_status, actor_id, f"Updated automatically when goods receipt {receipt_number} was posted.",
                 )
             header, lines = repository.receipt_details(cursor, company_id, receipt_id)
+            handling_labels = _labels_for_receipt(cursor, company_id, lines)
             connection.commit()
         except HTTPException:
             raise
         except pyodbc.IntegrityError as exc:
             raise HTTPException(409, "Receipt or lot reference already exists. Check your entries and retry.") from exc
-    return serialize_receipt(header, lines)
+    return serialize_receipt(header, lines, handling_labels=handling_labels)
 
 
-def serialize_receipt(header, lines, already_processed=False):
+def serialize_receipt(header, lines, already_processed=False, handling_labels=None):
+    handling_labels = handling_labels or {}
     return {
         "goods_receipt_id": header[0], "receipt_number": header[1],
         "supplier_id": header[2], "supplier_name": header[3],
@@ -110,7 +147,8 @@ def serialize_receipt(header, lines, already_processed=False):
         "items": [{"receipt_item_id": r[0], "product_id": r[1], "sku": r[2],
                    "product_name": r[3], "purchase_order_item_id": r[4],
                    "material_lot_id": r[5], "lot_number": r[6],
-                   "received_quantity": r[7], "unit_code": r[8], "unit_cost": r[9]}
+                   "received_quantity": r[7], "unit_code": r[8], "unit_cost": r[9],
+                   "handling_units": handling_labels.get(r[5], [])}
                   for r in lines],
     }
 
@@ -192,6 +230,9 @@ def lookup_barcode(company_id, value):
         entity = repository.get_barcode_entity(cursor, company_id, value)
         if not entity:
             raise HTTPException(404, "Barcode not found for this company.")
+        if entity[0] == "MATERIAL_HANDLING_UNIT":
+            from app.modules.material_handling.service import scan as scan_handling_unit
+            return scan_handling_unit(company_id, value)
         if entity[0] != "MATERIAL_LOT":
             return {"entity_type": entity[0], "product_id": entity[1], "material_lot_id": entity[2],
                     "production_batch_id": entity[3], "bundle_id": entity[4]}

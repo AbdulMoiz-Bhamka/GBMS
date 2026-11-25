@@ -8,7 +8,7 @@ import {
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth/useAuth'
 import ProtectedRoute from './auth/ProtectedRoute'
-import DashboardPage from './pages/Dashboard/Dashboard'
+import DashboardEntry from './pages/Dashboard/DashboardEntry'
 import './App.css'
 import AdminLayout from './Components/Layout/AdminLayout'
 import RoleRoute from './auth/RoleRoute'
@@ -22,6 +22,7 @@ import SuppliersPage from './pages/Suppliers/SuppliersPage'
 import PurchaseOrdersPage from './pages/Purchasing/PurchaseOrdersPage'
 import PasswordSecurityPage from './pages/Auth/PasswordSecurityPage'
 import BarcodesPage from './pages/Barcodes/BarcodesPage'
+import MaterialRequestsPage from './pages/Workers/MaterialRequestsPage'
 
 const links = [
   ['Overview', '#home'],
@@ -221,7 +222,7 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/change-password" element={<PasswordSecurityPage forced />} />
         <Route element={<AdminLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard" element={<DashboardEntry />} />
           <Route element={<RoleRoute allowedRoles={['SUPER_ADMIN']} />}>
             <Route path="/companies" element={<CompaniesPage />} />
           </Route>
@@ -238,6 +239,9 @@ function App() {
           </Route>
           <Route element={<RoleRoute requiredPermission="inventory.barcode.manage" requiresCompany />}>
             <Route path="/barcodes" element={<BarcodesPage />} />
+          </Route>
+          <Route element={<RoleRoute requiredPermission="inventory.material_request.review" requiresCompany />}>
+            <Route path="/material-requests" element={<MaterialRequestsPage />} />
           </Route>
           <Route element={<RoleRoute requiredPermission="suppliers.view" requiresCompany />}>
             <Route path="/suppliers" element={<SuppliersPage />} />

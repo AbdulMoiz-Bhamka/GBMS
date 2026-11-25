@@ -10,6 +10,7 @@ class ReceiptItemInput(BaseModel):
     purchase_order_item_id: int = Field(gt=0)
     product_id: int = Field(gt=0)
     received_quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=3)
+    package_count: int = Field(default=1, ge=1, le=500)
     lot_number: str | None = Field(default=None, min_length=1, max_length=60)
     unit_cost: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
     notes: str | None = Field(default=None, max_length=500)

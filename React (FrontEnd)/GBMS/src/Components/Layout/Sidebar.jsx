@@ -1,8 +1,8 @@
 // src/Components/Layout/Sidebar.jsx
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import {
-  ArrowUpRight, BarChart3, Barcode, Building2, ClipboardList, Layers3,
-  PackageCheck, Settings, ShoppingCart, Users, Wallet, Warehouse, X,
+  ArrowUpRight, BarChart3, Building2, ChevronDown, ClipboardList, Layers3,
+  Settings, ShoppingCart, Users, Wallet, Warehouse, X,
 } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import { useCallback, useEffect, useState } from 'react'
@@ -11,10 +11,12 @@ import { canSeeCompanyModule } from './navigationAccess'
 
 export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const { user, isLoading } = useAuth()
+  const location = useLocation()
   const isSuperAdmin = user?.role_name === 'SUPER_ADMIN'
   const isWorker = user?.role_name === 'WORKER'
   const hasPermission = (code) => canSeeCompanyModule(user, code)
   const [lowStockCount, setLowStockCount] = useState(0)
+  const [inventoryOpen, setInventoryOpen] = useState(() => ['/inventory', '/raw-materials', '/finished-goods', '/goods-receipts', '/barcodes', '/material-requests'].includes(window.location.pathname))
   const refreshLowStock = useCallback(() => {
     setLowStockCount(0)
     if (!user?.company_id || !user?.permissions?.includes('inventory.view')) return
@@ -23,18 +25,25 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   useEffect(() => {
     // Don't fire API calls while auth is still initialising from sessionStorage
     if (isLoading) return undefined
-    refreshLowStock()
+    const timer = window.setTimeout(refreshLowStock, 0)
     window.addEventListener('gbms:inventory-stock-changed', refreshLowStock)
-    return () => window.removeEventListener('gbms:inventory-stock-changed', refreshLowStock)
+    return () => { window.clearTimeout(timer); window.removeEventListener('gbms:inventory-stock-changed', refreshLowStock) }
   }, [isLoading, refreshLowStock])
   const navigationGroups = [
     { title: 'OVERVIEW', items: [{ label: 'Overview', path: '/dashboard', icon: BarChart3, available: true }] },
     ...(isSuperAdmin ? [{ title: 'PLATFORM', items: [{ label: 'Companies', path: '/companies', icon: Building2, available: true }] }] : []),
-    ...((hasPermission('users.view') || hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('suppliers.view') || hasPermission('purchasing.view')) ? [{ title: 'COMPANY', items: [
+    ...((hasPermission('users.view') || hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('inventory.material_request.review') || hasPermission('suppliers.view') || hasPermission('purchasing.view')) ? [{ title: 'COMPANY', items: [
       ...(hasPermission('users.view') ? [{ label: 'Team and access', path: '/users', icon: Users, available: true }] : []),
-      ...(hasPermission('inventory.view') ? [{ label: 'Inventory', path: '/inventory', icon: Warehouse, available: true }] : []),
-      ...(hasPermission('inventory.stock.receive') ? [{ label: 'Goods receipts', path: '/goods-receipts', icon: PackageCheck, available: true }] : []),
-      ...(hasPermission('inventory.barcode.manage') ? [{ label: 'Finished goods & barcodes', path: '/barcodes', icon: Barcode, available: true }] : []),
+      ...((hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('inventory.material_request.review')) ? [{
+        label: 'Inventory', path: '/inventory', icon: Warehouse, expandable: true,
+        children: [
+          ...(hasPermission('inventory.view') ? [{ label: 'Raw Inventory', path: '/raw-materials' }, { label: 'Product catalogue', path: '/inventory' }] : []),
+          ...(hasPermission('inventory.view') ? [{ label: 'Finished Inventory', path: '/finished-goods' }] : []),
+          ...(hasPermission('inventory.stock.receive') ? [{ label: 'Goods receipts', path: '/goods-receipts' }] : []),
+          ...(hasPermission('inventory.barcode.manage') ? [{ label: 'Finished barcodes', path: '/barcodes' }] : []),
+          ...(hasPermission('inventory.material_request.review') ? [{ label: 'Barcode requests', path: '/material-requests' }] : []),
+        ],
+      }] : []),
       ...(hasPermission('suppliers.view') ? [{ label: 'Suppliers', path: '/suppliers', icon: ShoppingCart, available: true }] : []),
       ...(hasPermission('purchasing.view') ? [{ label: 'Purchase orders', path: '/purchase-orders', icon: ShoppingCart, available: true }] : []),
     ] }] : []),
@@ -68,6 +77,12 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon
+                  if (item.expandable) return <div key={item.label}>
+                    <button type="button" aria-expanded={inventoryOpen} onClick={() => setInventoryOpen((open) => !open)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${item.children.some((child) => location.pathname === child.path) ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#526574] hover:bg-[#f7f9fa]'}`}>
+                      <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{lowStockCount > 0 && <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">{lowStockCount}</span>}<ChevronDown size={15} className={`ml-auto transition-transform ${inventoryOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {inventoryOpen && <div className="ml-4 mt-1 space-y-1 border-l border-slate-200 pl-3">{item.children.map((child) => <NavLink key={child.path} to={child.path} onClick={onClose} className={({ isActive }) => `block rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#667987] hover:bg-[#f7f9fa] hover:text-[#345c74]'}`}>{child.label}</NavLink>)}</div>}
+                  </div>
                   return item.available ? (
                     <NavLink key={item.path} to={item.path} onClick={onClose} className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${isActive ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#526574] hover:bg-[#f7f9fa] hover:text-[#345c74]'}`}>
                       <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{item.path === '/inventory' && lowStockCount > 0 && <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700" aria-label={`${lowStockCount} low stock products`}>{lowStockCount}</span>}

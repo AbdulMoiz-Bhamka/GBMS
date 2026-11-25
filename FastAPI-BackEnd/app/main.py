@@ -12,6 +12,7 @@ from app.modules.companies.router import router as companies_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.goods_receipts.router import router as goods_receipts_router
 from app.modules.inventory.router import router as inventory_router
+from app.modules.material_handling.router import router as material_handling_router
 from app.modules.purchasing.router import router as purchasing_router
 from app.modules.suppliers.router import router as suppliers_router
 from app.modules.users.router import router as users_router
@@ -21,7 +22,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -44,6 +45,7 @@ app.include_router(companies_router, prefix="/api/v1")
 app.include_router(dashboard_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(inventory_router, prefix="/api/v1")
+app.include_router(material_handling_router, prefix="/api/v1")
 app.include_router(goods_receipts_router, prefix="/api/v1")
 app.include_router(barcodes_router, prefix="/api/v1")
 app.include_router(purchasing_router, prefix="/api/v1")

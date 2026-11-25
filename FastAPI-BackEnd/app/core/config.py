@@ -16,7 +16,7 @@ DB_SERVER = os.getenv(
     "DB_SERVER", r"AbdulMoiz\sqlserver16" if os.name == "nt" else ""
 ).strip()
 DB_PORT = os.getenv("DB_PORT", "").strip()
-DB_NAME = os.getenv("DB_NAME", "GBMS")
+DB_NAME = os.getenv("DB_NAME", "GBMS_Database")
 DB_DRIVER = os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server")
 DB_USER = os.getenv("DB_USER", "")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
