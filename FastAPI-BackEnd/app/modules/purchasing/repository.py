@@ -101,7 +101,7 @@ def list_order_form_options(cursor, company_id):
         """SELECT p.ProductID, p.SKU, p.ProductName, p.ProductType,
                   p.VariantDesign, p.VariantSize, p.VariantColor, u.UnitCode
              FROM dbo.Products AS p JOIN dbo.UnitsOfMeasure AS u ON u.UnitID = p.UnitID
-            WHERE p.CompanyID = ? AND p.IsActive = 1
+            WHERE p.CompanyID = ? AND p.IsActive = 1 AND p.IsDeleted = 0
             ORDER BY p.ProductName, p.SKU""",
         company_id,
     ).fetchall()
@@ -113,7 +113,7 @@ def get_order_product(cursor, company_id, product_id):
         """SELECT p.SKU, p.ProductName, p.UnitID, u.UnitCode, p.IsActive,
                   p.CompanyID, p.VariantDesign, p.VariantSize, p.VariantColor
              FROM dbo.Products AS p JOIN dbo.UnitsOfMeasure AS u ON u.UnitID = p.UnitID
-            WHERE p.CompanyID = ? AND p.ProductID = ?""",
+            WHERE p.CompanyID = ? AND p.ProductID = ? AND p.IsDeleted = 0""",
         company_id, product_id,
     ).fetchone()
 

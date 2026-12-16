@@ -9,6 +9,14 @@ def list_open_orders(cursor, company_id):
              JOIN dbo.Suppliers s ON s.CompanyID=po.CompanyID AND s.SupplierID=po.SupplierID
              JOIN dbo.PurchaseOrderItems i ON i.CompanyID=po.CompanyID AND i.PurchaseOrderID=po.PurchaseOrderID
             WHERE po.CompanyID=? AND po.Status IN (N'SUBMITTED',N'PARTIALLY_RECEIVED')
+              AND EXISTS (
+                  SELECT 1 FROM dbo.PurchaseOrderItems active_i
+                  JOIN dbo.Products active_p ON active_p.CompanyID=active_i.CompanyID
+                                             AND active_p.ProductID=active_i.ProductID
+                  WHERE active_i.CompanyID=po.CompanyID
+                    AND active_i.PurchaseOrderID=po.PurchaseOrderID
+                    AND active_p.IsDeleted=0
+              )
             GROUP BY po.PurchaseOrderID,po.PurchaseOrderNumber,s.SupplierID,s.SupplierName,po.Status,po.OrderDate
             ORDER BY po.OrderDate DESC,po.PurchaseOrderID DESC""", company_id
     ).fetchall()
@@ -22,7 +30,7 @@ def list_order_lines(cursor, company_id, purchase_order_id):
                              WHERE r.CompanyID=i.CompanyID AND r.PurchaseOrderItemID=i.PurchaseOrderItemID),0)
              FROM dbo.PurchaseOrderItems i
              JOIN dbo.Products p ON p.CompanyID=i.CompanyID AND p.ProductID=i.ProductID
-            WHERE i.CompanyID=? AND i.PurchaseOrderID=?
+            WHERE i.CompanyID=? AND i.PurchaseOrderID=? AND p.IsDeleted=0
             ORDER BY i.PurchaseOrderItemID""", company_id, purchase_order_id
     ).fetchall()
 
@@ -74,7 +82,7 @@ def get_product_for_update(cursor, company_id, product_id):
         """SELECT p.ProductType,p.QuantityOnHand,p.IsActive,u.UnitCode
              FROM dbo.Products p WITH (UPDLOCK,ROWLOCK)
              JOIN dbo.UnitsOfMeasure u ON u.UnitID=p.UnitID
-            WHERE p.CompanyID=? AND p.ProductID=?""", company_id, product_id
+            WHERE p.CompanyID=? AND p.ProductID=? AND p.IsDeleted=0""", company_id, product_id
     ).fetchone()
 
 

@@ -3,7 +3,7 @@
 
 def product_count(cursor, company_id):
     return cursor.execute(
-        "SELECT COUNT_BIG(*) FROM dbo.Products WHERE CompanyID = ? AND IsActive = 1",
+        "SELECT COUNT_BIG(*) FROM dbo.Products WHERE CompanyID = ? AND IsActive = 1 AND IsDeleted = 0",
         company_id,
     ).fetchone()[0]
 
@@ -11,7 +11,7 @@ def product_count(cursor, company_id):
 def low_stock_count(cursor, company_id):
     return cursor.execute(
         """SELECT COUNT_BIG(*) FROM dbo.Products
-            WHERE CompanyID = ? AND IsActive = 1 AND QuantityOnHand <= ReorderLevel""",
+            WHERE CompanyID = ? AND IsActive = 1 AND IsDeleted = 0 AND QuantityOnHand <= ReorderLevel""",
         company_id,
     ).fetchone()[0]
 
@@ -22,7 +22,7 @@ def inventory_chart(cursor, company_id, limit=12):
                   COALESCE(u.Symbol, u.UnitCode)
            FROM dbo.Products AS p
            JOIN dbo.UnitsOfMeasure AS u ON u.UnitID = p.UnitID
-           WHERE p.CompanyID = ? AND p.IsActive = 1
+           WHERE p.CompanyID = ? AND p.IsActive = 1 AND p.IsDeleted = 0
            ORDER BY p.QuantityOnHand DESC, p.ProductName, p.ProductID""",
         limit,
         company_id,

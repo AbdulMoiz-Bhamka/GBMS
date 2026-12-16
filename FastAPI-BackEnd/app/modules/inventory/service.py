@@ -1,15 +1,21 @@
 import base64
+from datetime import datetime, timedelta, timezone
 import secrets
 from decimal import Decimal
 from uuid import uuid4
 
 import barcode
+import jwt
 import pyodbc
 from barcode.writer import SVGWriter
 from fastapi import HTTPException
+from argon2.exceptions import VerificationError, VerifyMismatchError
 
+from app.core.config import JWT_ALGORITHM, JWT_SECRET
+from app.core.security import password_hasher
 from app.db.connection import database_connection, database_cursor
 from app.modules.inventory import repository
+from app.modules.users import repository as users_repository
 from app.modules.inventory.schemas import (
     CompanyCategoryCreate,
     ProductCreate,
@@ -192,8 +198,15 @@ def stock_transaction_history(company_id, product_id, transaction_type, date_fro
 
 def low_stock_count(company_id):
     with database_connection() as connection, database_cursor(connection) as cursor:
-        count = repository.count_low_stock(cursor, company_id)
-    return {"count": int(count)}
+        rows = repository.count_low_stock_by_type(cursor, company_id)
+    by_type = {row[0]: int(row[1]) for row in rows}
+    raw_material_count = by_type.get("RAW_MATERIAL", 0)
+    finished_good_count = by_type.get("FINISHED_GOOD", 0)
+    return {
+        "count": raw_material_count + finished_good_count,
+        "raw_material_count": raw_material_count,
+        "finished_good_count": finished_good_count,
+    }
 
 
 def create_product(company_id, created_by_user_id, payload: ProductCreate):
@@ -224,6 +237,65 @@ def get_product(company_id, product_id):
     with database_connection() as connection, database_cursor(connection) as cursor:
         row = _get_company_product(cursor, company_id, product_id)
     return repository.serialize_product(row)
+
+
+def authorize_product_deletion(company_id, user_id, product_id, current_password):
+    with database_connection() as connection, database_cursor(connection) as cursor:
+        _get_company_product(cursor, company_id, product_id)
+        credentials = users_repository.get_password_credentials(cursor, user_id)
+        if not credentials:
+            raise HTTPException(status_code=401, detail="Your session is invalid or has expired.")
+        password_hash, must_change_password, _auth_version = credentials
+        if must_change_password:
+            raise HTTPException(status_code=403, detail="Change your temporary password before deleting products.")
+        try:
+            password_hasher.verify(password_hash, current_password)
+        except (VerifyMismatchError, VerificationError, ValueError) as exc:
+            raise HTTPException(status_code=401, detail="The current password is incorrect.") from exc
+
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": str(user_id),
+            "company_id": company_id,
+            "product_id": product_id,
+            "type": "product_delete_authorization",
+            "iat": now,
+            "exp": now + timedelta(minutes=5),
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    return {"authorization_token": token, "expires_in": 300}
+
+
+def delete_product(company_id, user_id, product_id, authorization_token, confirmation_sku):
+    try:
+        claims = jwt.decode(
+            authorization_token,
+            JWT_SECRET,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["sub", "company_id", "product_id", "type", "exp"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status_code=401, detail="Delete authorization expired or is invalid. Verify your password again.") from exc
+    if (
+        claims.get("type") != "product_delete_authorization"
+        or claims.get("sub") != str(user_id)
+        or claims.get("company_id") != company_id
+        or claims.get("product_id") != product_id
+    ):
+        raise HTTPException(status_code=403, detail="Delete authorization does not match this account or product. Verify your password again.")
+
+    with database_connection() as connection, database_cursor(connection) as cursor:
+        row = _get_company_product(cursor, company_id, product_id)
+        if confirmation_sku.strip().upper() != row[1]:
+            raise HTTPException(status_code=422, detail="Enter the product SKU exactly to confirm deletion.")
+        result = repository.delete_company_product(cursor, company_id, product_id)
+        if result.rowcount != 1:
+            raise HTTPException(status_code=409, detail="The product changed while removal was being confirmed. Reload and try again.")
+        connection.commit()
+    return {"product_id": product_id, "removed_from_inventory": True, "product_name": row[2], "sku": row[1]}
 
 
 def update_product(company_id, product_id, payload: ProductUpdate):

@@ -85,6 +85,17 @@ class ProductStatusUpdate(BaseModel):
     is_active: bool
 
 
+class ProductDeleteAuthorization(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=1024)
+
+
+class ProductDeleteConfirm(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    authorization_token: str = Field(min_length=1, max_length=2048)
+    confirmation_sku: str = Field(min_length=1, max_length=60)
+
+
 class StockReceiptCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     received_quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=3)

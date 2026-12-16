@@ -80,7 +80,7 @@ def active_unit_exists(cursor, unit_id):
 
 
 def list_products(cursor, company_id, search, category_id, limit, offset, low_stock_only=False, sort_by="name", product_type=None):
-    conditions = ["p.CompanyID = ?"]
+    conditions = ["p.CompanyID = ?", "p.IsDeleted = 0"]
     params = [company_id]
     if search:
         conditions.append("(p.SKU LIKE ? OR p.ProductName LIKE ? OR p.BarcodeValue LIKE ?)")
@@ -114,10 +114,19 @@ def list_products(cursor, company_id, search, category_id, limit, offset, low_st
 
 def get_company_product(cursor, company_id, product_id):
     return cursor.execute(
-        f"{PRODUCT_SELECT} WHERE p.CompanyID = ? AND p.ProductID = ?",
+        f"{PRODUCT_SELECT} WHERE p.CompanyID = ? AND p.ProductID = ? AND p.IsDeleted = 0",
         company_id,
         product_id,
     ).fetchone()
+
+
+def delete_company_product(cursor, company_id, product_id):
+    return cursor.execute(
+        "UPDATE dbo.Products SET IsDeleted = 1, IsActive = 0, UpdatedAt = SYSUTCDATETIME() "
+        "WHERE CompanyID = ? AND ProductID = ? AND IsDeleted = 0",
+        company_id,
+        product_id,
+    )
 
 
 def insert_product(cursor, company_id, payload):
@@ -164,7 +173,7 @@ def update_product(cursor, company_id, product_id, values):
     params.extend([company_id, product_id])
     return cursor.execute(
         f"UPDATE dbo.Products SET {', '.join(assignments)} "
-        "WHERE CompanyID = ? AND ProductID = ?",
+        "WHERE CompanyID = ? AND ProductID = ? AND IsDeleted = 0",
         *params,
     )
 
@@ -173,7 +182,7 @@ def get_product_stock_for_update(cursor, company_id, product_id):
     return cursor.execute(
         """SELECT ProductID, ProductType, UnitID, QuantityOnHand, ReorderLevel, IsActive
              FROM dbo.Products WITH (UPDLOCK, ROWLOCK)
-            WHERE CompanyID = ? AND ProductID = ?""",
+            WHERE CompanyID = ? AND ProductID = ? AND IsDeleted = 0""",
         company_id, product_id,
     ).fetchone()
 
@@ -220,7 +229,7 @@ def get_receipt_purchase_order(cursor, company_id, purchase_order_id, product_id
 def update_stock_balance(cursor, company_id, product_id, previous_balance, new_balance):
     return cursor.execute(
         """UPDATE dbo.Products SET QuantityOnHand = ?, UpdatedAt = SYSUTCDATETIME()
-            WHERE CompanyID = ? AND ProductID = ? AND QuantityOnHand = ?""",
+            WHERE CompanyID = ? AND ProductID = ? AND IsDeleted = 0 AND QuantityOnHand = ?""",
         new_balance, company_id, product_id, previous_balance,
     )
 
@@ -284,15 +293,24 @@ def list_stock_transactions(cursor, company_id, product_id, transaction_type,
 def count_low_stock(cursor, company_id):
     return cursor.execute(
         """SELECT COUNT_BIG(*) FROM dbo.Products
-            WHERE CompanyID = ? AND IsActive = 1 AND QuantityOnHand <= ReorderLevel""",
+            WHERE CompanyID = ? AND IsActive = 1 AND IsDeleted = 0 AND QuantityOnHand <= ReorderLevel""",
         company_id,
     ).fetchone()[0]
+
+
+def count_low_stock_by_type(cursor, company_id):
+    return cursor.execute(
+        """SELECT ProductType, COUNT_BIG(*) FROM dbo.Products
+            WHERE CompanyID = ? AND IsActive = 1 AND IsDeleted = 0 AND QuantityOnHand <= ReorderLevel
+            GROUP BY ProductType""",
+        company_id,
+    ).fetchall()
 
 
 def update_product_status(cursor, company_id, product_id, is_active):
     return cursor.execute(
         """UPDATE dbo.Products SET IsActive = ?, UpdatedAt = SYSUTCDATETIME()
-           WHERE CompanyID = ? AND ProductID = ?""",
+           WHERE CompanyID = ? AND ProductID = ? AND IsDeleted = 0""",
         is_active,
         company_id,
         product_id,
@@ -305,7 +323,7 @@ def get_barcode_product(cursor, company_id, product_id):
                   p.VariantDesign, p.VariantSize, p.VariantColor,
                   p.SellingPrice, p.BarcodeValue, p.IsActive
              FROM dbo.Products AS p
-            WHERE p.CompanyID = ? AND p.ProductID = ?""",
+            WHERE p.CompanyID = ? AND p.ProductID = ? AND p.IsDeleted = 0""",
         company_id, product_id,
     ).fetchone()
 
@@ -315,7 +333,7 @@ def set_product_barcode(cursor, company_id, product_id, barcode_value, user_id):
         """UPDATE dbo.Products SET BarcodeValue = ?, BarcodeGeneratedAt = SYSUTCDATETIME(),
                   BarcodeGeneratedByUserID = ?, UpdatedAt = SYSUTCDATETIME()
             WHERE CompanyID = ? AND ProductID = ?
-              AND ProductType = N'FINISHED_GOOD' AND IsActive = 1
+              AND ProductType = N'FINISHED_GOOD' AND IsActive = 1 AND IsDeleted = 0
               AND SellingPrice IS NOT NULL AND BarcodeValue IS NULL""",
         barcode_value, user_id, company_id, product_id,
     )
@@ -323,6 +341,6 @@ def set_product_barcode(cursor, company_id, product_id, barcode_value, user_id):
 
 def find_product_by_barcode(cursor, company_id, barcode_value):
     return cursor.execute(
-        f"{PRODUCT_SELECT} WHERE p.CompanyID = ? AND p.BarcodeValue = ?",
+        f"{PRODUCT_SELECT} WHERE p.CompanyID = ? AND p.BarcodeValue = ? AND p.IsDeleted = 0",
         company_id, barcode_value,
     ).fetchone()

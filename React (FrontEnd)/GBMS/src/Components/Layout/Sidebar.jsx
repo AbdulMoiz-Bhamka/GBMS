@@ -15,12 +15,18 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const isSuperAdmin = user?.role_name === 'SUPER_ADMIN'
   const isWorker = user?.role_name === 'WORKER'
   const hasPermission = (code) => canSeeCompanyModule(user, code)
-  const [lowStockCount, setLowStockCount] = useState(0)
+  const [lowStockCounts, setLowStockCounts] = useState({ total: 0, rawMaterials: 0, finishedGoods: 0 })
   const [inventoryOpen, setInventoryOpen] = useState(() => ['/inventory', '/raw-materials', '/finished-goods', '/goods-receipts', '/barcodes', '/material-requests'].includes(window.location.pathname))
   const refreshLowStock = useCallback(() => {
-    setLowStockCount(0)
+    setLowStockCounts({ total: 0, rawMaterials: 0, finishedGoods: 0 })
     if (!user?.company_id || !user?.permissions?.includes('inventory.view')) return
-    inventoryService.lowStockCount().then((result) => setLowStockCount(result.count || 0)).catch(() => setLowStockCount(0))
+    inventoryService.lowStockCount()
+      .then((result) => setLowStockCounts({
+        total: result.count || 0,
+        rawMaterials: result.raw_material_count || 0,
+        finishedGoods: result.finished_good_count || 0,
+      }))
+      .catch(() => setLowStockCounts({ total: 0, rawMaterials: 0, finishedGoods: 0 }))
   }, [user?.company_id, user?.permissions])
   useEffect(() => {
     // Don't fire API calls while auth is still initialising from sessionStorage
@@ -37,8 +43,8 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       ...((hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('inventory.material_request.review')) ? [{
         label: 'Inventory', path: '/inventory', icon: Warehouse, expandable: true,
         children: [
-          ...(hasPermission('inventory.view') ? [{ label: 'Raw Inventory', path: '/raw-materials' }, { label: 'Product catalogue', path: '/inventory' }] : []),
-          ...(hasPermission('inventory.view') ? [{ label: 'Finished Inventory', path: '/finished-goods' }] : []),
+          ...(hasPermission('inventory.view') ? [{ label: 'Raw Inventory', path: '/raw-materials', lowStockCount: lowStockCounts.rawMaterials }, { label: 'Product catalogue', path: '/inventory', lowStockCount: lowStockCounts.total }] : []),
+          ...(hasPermission('inventory.view') ? [{ label: 'Finished Inventory', path: '/finished-goods', lowStockCount: lowStockCounts.finishedGoods }] : []),
           ...(hasPermission('inventory.stock.receive') ? [{ label: 'Goods receipts', path: '/goods-receipts' }] : []),
           ...(hasPermission('inventory.barcode.manage') ? [{ label: 'Finished barcodes', path: '/barcodes' }] : []),
           ...(hasPermission('inventory.material_request.review') ? [{ label: 'Barcode requests', path: '/material-requests' }] : []),
@@ -79,13 +85,13 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                   const Icon = item.icon
                   if (item.expandable) return <div key={item.label}>
                     <button type="button" aria-expanded={inventoryOpen} onClick={() => setInventoryOpen((open) => !open)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${item.children.some((child) => location.pathname === child.path) ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#526574] hover:bg-[#f7f9fa]'}`}>
-                      <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{lowStockCount > 0 && <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">{lowStockCount}</span>}<ChevronDown size={15} className={`ml-auto transition-transform ${inventoryOpen ? 'rotate-180' : ''}`} />
+                      <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{lowStockCounts.total > 0 && <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700" aria-label={`${lowStockCounts.total} low stock products`}>{lowStockCounts.total}</span>}<ChevronDown size={15} className={`ml-1 transition-transform ${inventoryOpen ? 'rotate-180' : ''}`} />
                     </button>
-                    {inventoryOpen && <div className="ml-4 mt-1 space-y-1 border-l border-slate-200 pl-3">{item.children.map((child) => <NavLink key={child.path} to={child.path} onClick={onClose} className={({ isActive }) => `block rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#667987] hover:bg-[#f7f9fa] hover:text-[#345c74]'}`}>{child.label}</NavLink>)}</div>}
+                    {inventoryOpen && <div className="ml-4 mt-1 space-y-1 border-l border-slate-200 pl-3">{item.children.map((child) => <NavLink key={child.path} to={child.path} onClick={onClose} className={({ isActive }) => `flex items-center justify-between rounded-lg px-3 py-2 text-sm ${isActive ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#667987] hover:bg-[#f7f9fa] hover:text-[#345c74]'}`}><span>{child.label}</span>{child.lowStockCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700" aria-label={`${child.lowStockCount} low stock products`}>{child.lowStockCount}</span>}</NavLink>)}</div>}
                   </div>
                   return item.available ? (
                     <NavLink key={item.path} to={item.path} onClick={onClose} className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${isActive ? 'bg-[#edf3f6] font-semibold text-[#345c74]' : 'text-[#526574] hover:bg-[#f7f9fa] hover:text-[#345c74]'}`}>
-                      <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{item.path === '/inventory' && lowStockCount > 0 && <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700" aria-label={`${lowStockCount} low stock products`}>{lowStockCount}</span>}
+                      <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>{item.path === '/inventory' && lowStockCounts.total > 0 && <span className="ml-auto rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700" aria-label={`${lowStockCounts.total} low stock products`}>{lowStockCounts.total}</span>}
                     </NavLink>
                   ) : (
                     <div key={item.label} title="This module is not available yet" aria-disabled="true" className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400">

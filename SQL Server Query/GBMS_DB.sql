@@ -275,6 +275,7 @@ BEGIN
         ReorderLevel DECIMAL(18,3) NOT NULL
             CONSTRAINT DF_Products_ReorderLevel DEFAULT (0),
         IsActive BIT NOT NULL CONSTRAINT DF_Products_IsActive DEFAULT (1),
+        IsDeleted BIT NOT NULL CONSTRAINT DF_Products_IsDeleted DEFAULT (0),
         CreatedAt DATETIME2(0) NOT NULL
             CONSTRAINT DF_Products_CreatedAt DEFAULT SYSUTCDATETIME(),
         UpdatedAt DATETIME2(0) NOT NULL
@@ -292,6 +293,11 @@ BEGIN
         CONSTRAINT CK_Products_ProductName_NotBlank CHECK (LEN(LTRIM(RTRIM(ProductName))) > 0)
     );
 END;
+GO
+
+IF COL_LENGTH(N'dbo.Products', N'IsDeleted') IS NULL
+    ALTER TABLE dbo.Products ADD IsDeleted BIT NOT NULL
+        CONSTRAINT DF_Products_IsDeleted DEFAULT (0) WITH VALUES;
 GO
 
 IF COL_LENGTH(N'dbo.Products', N'QuantityOnHand') IS NULL
@@ -1035,7 +1041,8 @@ FROM (VALUES
     (N'inventory.barcode.manage', N'Generate and manage finished-garment barcodes'),
     (N'inventory.stock.receive', N'Receive inventory stock'),
     (N'inventory.stock.issue', N'Issue inventory stock'),
-    (N'inventory.stock.adjust', N'Adjust inventory stock')
+    (N'inventory.stock.adjust', N'Adjust inventory stock'),
+    (N'inventory.delete', N'Remove products from active inventory')
 ) AS seed(PermissionCode, PermissionName)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PermissionCatalog p WHERE p.PermissionCode = seed.PermissionCode);
 GO

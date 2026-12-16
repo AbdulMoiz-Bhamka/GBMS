@@ -17,7 +17,7 @@ def find_barcode(cursor, company_id, barcode_value):
              LEFT JOIN dbo.GoodsReceipts r ON r.CompanyID=l.CompanyID AND r.GoodsReceiptID=l.GoodsReceiptID
              LEFT JOIN dbo.PurchaseOrders po ON po.CompanyID=r.CompanyID AND po.PurchaseOrderID=r.PurchaseOrderID
              LEFT JOIN dbo.Suppliers s ON s.CompanyID=r.CompanyID AND s.SupplierID=r.SupplierID
-            WHERE b.CompanyID=? AND b.BarcodeValue=? AND b.EntityType IN(N'MATERIAL_HANDLING_UNIT',N'MATERIAL_LOT')""",
+            WHERE b.CompanyID=? AND b.BarcodeValue=? AND p.IsDeleted=0 AND b.EntityType IN(N'MATERIAL_HANDLING_UNIT',N'MATERIAL_LOT')""",
         company_id, barcode_value,
     ).fetchone()
 
@@ -84,7 +84,7 @@ def get_request_for_update(cursor, company_id, request_id):
              JOIN dbo.MaterialHandlingUnits h WITH (UPDLOCK,HOLDLOCK)
                ON h.CompanyID=q.CompanyID AND h.HandlingUnitID=q.SourceHandlingUnitID
              JOIN dbo.Products p WITH (UPDLOCK,HOLDLOCK) ON p.CompanyID=h.CompanyID AND p.ProductID=h.ProductID
-            WHERE q.CompanyID=? AND q.RequestID=?""", company_id, request_id,
+            WHERE q.CompanyID=? AND q.RequestID=? AND p.IsDeleted=0""", company_id, request_id,
     ).fetchone()
 
 

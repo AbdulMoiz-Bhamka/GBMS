@@ -8,6 +8,8 @@ from app.modules.inventory import service
 from app.modules.inventory.schemas import (
     CompanyCategoryCreate,
     ProductCreate,
+    ProductDeleteAuthorization,
+    ProductDeleteConfirm,
     ProductStatusUpdate,
     ProductUpdate,
     StockAdjustmentCreate,
@@ -64,6 +66,29 @@ def get_low_stock_count(user=Depends(require_company_permission("inventory.view"
 @router.get("/products/{product_id}")
 def get_product(product_id: int = Path(gt=0), user=Depends(require_company_permission("inventory.view"))):
     return service.get_product(user["company_id"], product_id)
+
+
+@router.post("/products/{product_id}/delete-authorization")
+def authorize_product_deletion(
+    payload: ProductDeleteAuthorization,
+    product_id: int = Path(gt=0),
+    user=Depends(require_company_permission("inventory.delete")),
+):
+    return service.authorize_product_deletion(
+        user["company_id"], user["user_id"], product_id, payload.current_password
+    )
+
+
+@router.delete("/products/{product_id}")
+def delete_product(
+    payload: ProductDeleteConfirm,
+    product_id: int = Path(gt=0),
+    user=Depends(require_company_permission("inventory.delete")),
+):
+    return service.delete_product(
+        user["company_id"], user["user_id"], product_id,
+        payload.authorization_token, payload.confirmation_sku,
+    )
 
 
 @router.put("/products/{product_id}")

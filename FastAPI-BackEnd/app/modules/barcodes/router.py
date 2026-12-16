@@ -43,7 +43,7 @@ def create_finished_good(payload: FinishedGoodCreate,
         if not cur.execute("SELECT 1 FROM dbo.UnitsOfMeasure WHERE UnitID=? AND IsActive=1",payload.unit_id).fetchone():
             raise HTTPException(422,"Select an active unit.")
         for component in payload.materials:
-            valid=cur.execute("SELECT 1 FROM dbo.Products WHERE CompanyID=? AND ProductID=? AND ProductType=N'RAW_MATERIAL' AND IsActive=1",company_id,component.product_id).fetchone()
+            valid=cur.execute("SELECT 1 FROM dbo.Products WHERE CompanyID=? AND ProductID=? AND ProductType=N'RAW_MATERIAL' AND IsActive=1 AND IsDeleted=0",company_id,component.product_id).fetchone()
             if not valid: raise HTTPException(422,"Every component must be an active raw material in your company.")
         try:
             pid=cur.execute("""INSERT INTO dbo.Products(CompanyID,CategoryID,SKU,ProductName,ProductType,UnitID,Description,ReorderLevel,QuantityOnHand,VariantDesign,VariantSize,VariantColor,SellingPrice)
@@ -72,7 +72,7 @@ def list_finished_goods(search: str = Query(default="", max_length=120),
                         status: str = Query(default="ALL", pattern="^(ALL|ACTIVE|INACTIVE)$"),
                         limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0),
                         user=Depends(require_company_permission("inventory.barcode.manage"))):
-    clauses = ["p.CompanyID = ?", "p.ProductType = N'FINISHED_GOOD'"]
+    clauses = ["p.CompanyID = ?", "p.ProductType = N'FINISHED_GOOD'", "p.IsDeleted = 0"]
     args = [user["company_id"]]
     if search.strip():
         clauses.append("(p.SKU LIKE ? OR p.ProductName LIKE ? OR p.BarcodeValue LIKE ?)")
@@ -107,7 +107,7 @@ def options(user=Depends(require_company_permission("inventory.barcode.manage"))
         cats=cur.execute("SELECT CategoryID,CategoryName FROM dbo.ProductCategories WHERE CompanyID=? ORDER BY CategoryName",user["company_id"]).fetchall()
         units=cur.execute("SELECT UnitID,UnitCode,UnitName,Symbol FROM dbo.UnitsOfMeasure WHERE IsActive=1 ORDER BY UnitName").fetchall()
         materials=cur.execute("""SELECT ProductID,SKU,ProductName,VariantDesign,VariantSize,VariantColor,UnitID
-             FROM dbo.Products WHERE CompanyID=? AND ProductType=N'RAW_MATERIAL' AND IsActive=1 ORDER BY ProductName""",user["company_id"]).fetchall()
+             FROM dbo.Products WHERE CompanyID=? AND ProductType=N'RAW_MATERIAL' AND IsActive=1 AND IsDeleted=0 ORDER BY ProductName""",user["company_id"]).fetchall()
         company=cur.execute("SELECT CompanyName FROM dbo.Companies WHERE CompanyID=?",user["company_id"]).fetchone()
     return {"company_name":company[0] if company else "", "categories":[{"id":r[0],"name":r[1]} for r in cats],
         "units":[{"id":r[0],"code":r[1],"name":r[2],"symbol":r[3]} for r in units],
@@ -128,11 +128,11 @@ def update_material_plan(product_id: int, payload: MaterialPlanUpdate,
     if len(ids) != len(set(ids)):
         raise HTTPException(422, "A raw material can be included only once.")
     with database_connection() as conn, database_cursor(conn) as cur:
-        product = cur.execute("SELECT ProductType FROM dbo.Products WHERE CompanyID=? AND ProductID=?",company_id,product_id).fetchone()
+        product = cur.execute("SELECT ProductType FROM dbo.Products WHERE CompanyID=? AND ProductID=? AND IsDeleted=0",company_id,product_id).fetchone()
         if not product: raise HTTPException(404,"Finished good not found for this company.")
         if product[0] != "FINISHED_GOOD": raise HTTPException(422,"Material plans are only available for finished goods.")
         for part in payload.materials:
-            if not cur.execute("SELECT 1 FROM dbo.Products WHERE CompanyID=? AND ProductID=? AND ProductType=N'RAW_MATERIAL' AND IsActive=1",company_id,part.product_id).fetchone():
+            if not cur.execute("SELECT 1 FROM dbo.Products WHERE CompanyID=? AND ProductID=? AND ProductType=N'RAW_MATERIAL' AND IsActive=1 AND IsDeleted=0",company_id,part.product_id).fetchone():
                 raise HTTPException(422,"Every component must be an active raw material in your company.")
         try:
             cur.execute("DELETE FROM dbo.FinishedGoodMaterialComponents WHERE CompanyID=? AND FinishedGoodProductID=?",company_id,product_id)
@@ -149,7 +149,7 @@ def label(product_id:int, user=Depends(require_company_permission("inventory.bar
     result=inventory_service.get_product_barcode_label(user["company_id"],product_id)
     with database_connection() as conn, database_cursor(conn) as cur:
         company=cur.execute("SELECT CompanyName FROM dbo.Companies WHERE CompanyID=?",user["company_id"]).fetchone()
-        audit=cur.execute("SELECT p.BarcodeGeneratedAt,u.FullName FROM dbo.Products p LEFT JOIN dbo.Users u ON u.UserID=p.BarcodeGeneratedByUserID WHERE p.CompanyID=? AND p.ProductID=?",user["company_id"],product_id).fetchone()
+        audit=cur.execute("SELECT p.BarcodeGeneratedAt,u.FullName FROM dbo.Products p LEFT JOIN dbo.Users u ON u.UserID=p.BarcodeGeneratedByUserID WHERE p.CompanyID=? AND p.ProductID=? AND p.IsDeleted=0",user["company_id"],product_id).fetchone()
         materials=cur.execute("""SELECT m.ProductID,m.SKU,m.ProductName,m.VariantDesign,m.VariantSize,m.VariantColor,b.QuantityPerFinishedUnit,u.Symbol
           FROM dbo.FinishedGoodMaterialComponents b JOIN dbo.Products m ON m.CompanyID=b.CompanyID AND m.ProductID=b.RawMaterialProductID
           JOIN dbo.UnitsOfMeasure u ON u.UnitID=m.UnitID WHERE b.CompanyID=? AND b.FinishedGoodProductID=? ORDER BY m.ProductName""",user["company_id"],product_id).fetchall()
