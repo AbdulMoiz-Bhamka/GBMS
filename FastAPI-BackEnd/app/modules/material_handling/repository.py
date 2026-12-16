@@ -22,6 +22,32 @@ def find_barcode(cursor, company_id, barcode_value):
     ).fetchone()
 
 
+def linked_barcodes(cursor, company_id, handling_unit_id):
+    return cursor.execute(
+        """;WITH UnitTree AS (
+               SELECT HandlingUnitID, 0 AS Depth
+                 FROM dbo.MaterialHandlingUnits
+                WHERE CompanyID=? AND HandlingUnitID=?
+               UNION ALL
+               SELECT child.HandlingUnitID, parent.Depth+1
+                 FROM dbo.MaterialHandlingUnits child
+                 JOIN UnitTree parent ON child.ParentHandlingUnitID=parent.HandlingUnitID
+                WHERE child.CompanyID=?
+           )
+           SELECT label.BarcodeValue,h.HandlingUnitType,h.Quantity,h.UnitCode,h.Status,tree.Depth
+             FROM UnitTree tree
+             JOIN dbo.MaterialHandlingUnits h ON h.CompanyID=? AND h.HandlingUnitID=tree.HandlingUnitID
+             OUTER APPLY (SELECT TOP (1) b.BarcodeValue FROM dbo.BarcodeRegistry b
+                 WHERE b.CompanyID=h.CompanyID AND (b.HandlingUnitID=h.HandlingUnitID OR
+                   (b.EntityType=N'MATERIAL_LOT' AND b.MaterialLotID=h.MaterialLotID AND h.HandlingUnitType=N'ORIGINAL'))
+                 ORDER BY CASE WHEN b.HandlingUnitID=h.HandlingUnitID THEN 0 ELSE 1 END,b.BarcodeRegistryID) label
+            WHERE label.BarcodeValue IS NOT NULL
+            ORDER BY tree.Depth, h.HandlingUnitID
+            OPTION (MAXRECURSION 100)""",
+        company_id, handling_unit_id, company_id, company_id,
+    ).fetchall()
+
+
 def create_request(cursor, company_id, actor_id, source_id, request_type, quantity, source_quantity, note, key):
     return cursor.execute(
         """INSERT INTO dbo.MaterialBarcodeRequests

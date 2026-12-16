@@ -16,7 +16,7 @@ def _raise_if_schema_missing(exc):
     if "42S02" in message or "Invalid object name" in message:
         raise HTTPException(
             status_code=503,
-            detail="Material barcode tables are missing from the configured database. Apply SQL Server Query/Migrations/Material_Handling_Requests.sql, then retry.",
+            detail="Material barcode tables are missing from the configured database. Run SQL Server Query/GBMS_DB.sql in SQL Server Management Studio, then retry.",
         ) from exc
 
 
@@ -64,8 +64,9 @@ def scan(company_id, barcode_value):
         row = repository.find_barcode(cursor, company_id, barcode_value)
         if not row:
             raise HTTPException(404, "Material barcode was not found for this company.")
-        if row[3] not in {"ORIGINAL", "REMAINDER", "CUTTING_OUTPUT"} or row[8] != "ACTIVE":
+        if row[3] not in {"ORIGINAL", "REMAINDER", "CUTTING_OUTPUT"} or row[8] not in {"ACTIVE", "SPLIT"}:
             raise HTTPException(409, "This handling unit is not available for a new request.")
+        linked_units = repository.linked_barcodes(cursor, company_id, row[2])
     return {
         "handling_unit_id": row[2], "handling_unit_type": row[3], "material_lot_id": row[4],
         "product_id": row[5], "quantity": row[6], "unit_code": row[7], "status": row[8],
@@ -73,10 +74,17 @@ def scan(company_id, barcode_value):
         "original_received_quantity": row[13], "lot_remaining_quantity": row[14],
         "receipt_number": row[15], "purchase_order_number": row[16], "supplier_name": row[17],
         "received_at": row[18], "barcode_value": barcode_value,
+        "related_barcodes": [
+            {"barcode_value": unit[0], "handling_unit_type": unit[1], "quantity": unit[2],
+             "unit_code": unit[3], "status": unit[4], "depth": unit[5]}
+            for unit in linked_units
+        ],
     }
 
 
 def create_request(company_id, actor_id, payload):
+    if not payload.note or not payload.note.strip():
+        raise HTTPException(422, "Enter a reason for the barcode request.")
     with database_connection() as connection, database_cursor(connection) as cursor:
         prior = repository.get_request_by_key(cursor, company_id, actor_id, payload.idempotency_key)
         if prior:

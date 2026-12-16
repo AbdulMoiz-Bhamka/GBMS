@@ -49,6 +49,9 @@ COMPANY_ADMIN_PERMISSIONS = frozenset(
         "inventory.create",
         "inventory.update",
         "inventory.delete",
+        "inventory.material.scan",
+        "inventory.material.request",
+        "inventory.cutting_box.request",
         "inventory.stock.receive",
         "inventory.stock.issue",
         "inventory.stock.adjust",
@@ -79,7 +82,10 @@ def effective_permissions(role_name, configured, assigned=()):
             "inventory.material.request",
             "inventory.cutting_box.request",
         }
-        return sorted({"dashboard.view", *(set(assigned) & worker_allowed)}) if configured else ["dashboard.view"]
+        # Barcode requests are part of the worker workflow for every company.
+        # Keep the role restricted to scan/request operations, but do not make
+        # access depend on per-account permission setup.
+        return sorted({"dashboard.view", *worker_allowed})
     if role_name == "COMPANY_ADMIN":
         # A company's primary administrator is its owner-level account. Keep
         # its access stable even if an older account was initialized with an
