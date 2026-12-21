@@ -27,6 +27,17 @@ app.add_middleware(
 )
 
 
+@app.api_route("/", methods=["GET", "HEAD"])
+def root():
+    """Provide a successful response for the service's public base URL."""
+    return {
+        "status": "ok",
+        "service": "GBMS API",
+        "health": "/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
