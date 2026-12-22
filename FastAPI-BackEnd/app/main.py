@@ -1,7 +1,7 @@
 # app/main.py
 """FastAPI app construction and router registration."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import ALLOWED_ORIGINS
@@ -27,7 +27,7 @@ app.add_middleware(
 )
 
 
-@app.api_route("/", methods=["GET", "HEAD"])
+@app.get("/")
 def root():
     """Provide a successful response for the service's public base URL."""
     return {
@@ -36,6 +36,12 @@ def root():
         "health": "/health",
         "docs": "/docs",
     }
+
+
+@app.head("/", include_in_schema=False)
+def root_head():
+    """Handle Render's HEAD health probe without a duplicate OpenAPI operation."""
+    return Response(status_code=200)
 
 
 @app.get("/health")
