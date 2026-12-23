@@ -23,6 +23,7 @@ import PurchaseOrdersPage from './pages/Purchasing/PurchaseOrdersPage'
 import PasswordSecurityPage from './pages/Auth/PasswordSecurityPage'
 import BarcodesPage from './pages/Barcodes/BarcodesPage'
 import MaterialRequestsPage from './pages/Workers/MaterialRequestsPage'
+import useScrollReveal from './hooks/useScrollReveal'
 
 const links = [
   ['Overview', '#home'],
@@ -210,9 +211,11 @@ function Footer({ onLogin }) {
 
 function LandingPage() {
   const [loginOpen, setLoginOpen] = useState(false)
+  const revealRef = useRef(null)
+  useScrollReveal(revealRef)
   const openLogin = () => setLoginOpen(true)
   const closeLogin = () => setLoginOpen(false)
-  return <><Navbar onLogin={openLogin} /><main><HeroSection onLogin={openLogin} /><CapabilitiesSection /><ModulesSection /><WorkflowSection /><CTASection onLogin={openLogin} /></main><Footer onLogin={openLogin} /><div className="global-login-anchor"><LoginPopover open={loginOpen} onClose={closeLogin} /></div></>
+  return <><Navbar onLogin={openLogin} /><main ref={revealRef}><HeroSection onLogin={openLogin} /><CapabilitiesSection /><ModulesSection /><WorkflowSection /><CTASection onLogin={openLogin} /></main><Footer onLogin={openLogin} /><div className="global-login-anchor"><LoginPopover open={loginOpen} onClose={closeLogin} /></div></>
 }
 
 function App() {

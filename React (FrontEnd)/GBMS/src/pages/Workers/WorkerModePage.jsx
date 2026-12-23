@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Barcode, Camera, CheckCircle2, LoaderCircle, LogOut, PackageCheck, ScanLine } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import { materialHandlingService } from '../../services/materialHandlingService'
+import useScrollReveal from '../../hooks/useScrollReveal'
 
 export default function WorkerModePage() {
   const { user, logout } = useAuth()
@@ -21,8 +22,10 @@ export default function WorkerModePage() {
   const [cameraActive, setCameraActive] = useState(false)
   const [requestOpen, setRequestOpen] = useState(false)
   const video = useRef(null)
+  const revealRef = useRef(null)
   const stream = useRef(null)
   const animation = useRef(0)
+  useScrollReveal(revealRef, requestOpen)
 
   const loadRequests = useCallback(async () => {
     if (!canRemainder && !canCutBox) return
@@ -89,7 +92,7 @@ export default function WorkerModePage() {
     finally { setBusy(false) }
   }
 
-  return <main className="min-h-screen bg-slate-50 px-4 py-5 sm:px-6 lg:px-8">
+  return <main ref={revealRef} className="min-h-screen bg-slate-50 px-4 py-5 sm:px-6 lg:px-8">
     <div className="mx-auto max-w-xl space-y-5">
       <header className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"><div><p className="text-xs font-bold uppercase tracking-wider text-sky-700">GBMS Worker Mode</p><h1 className="mt-1 text-xl font-semibold text-slate-900">Hello, {user?.full_name}</h1><p className="text-sm text-slate-500">Scan material labels and send requests to inventory staff.</p></div><button onClick={logout} className="btn btn-outline btn-sm" aria-label="Sign out"><LogOut size={16} /> Sign out</button></header>
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>}

@@ -1,13 +1,17 @@
 // src/Components/Layout/AdminLayout.jsx
-import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 import { useAuth } from '../../auth/useAuth'
+import useScrollReveal from '../../hooks/useScrollReveal'
 
 export default function AdminLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const { user } = useAuth()
+    const location = useLocation()
+    const revealRef = useRef(null)
+    useScrollReveal(revealRef, location.pathname)
 
     if (user?.role_name === 'WORKER') return <Outlet />
 
@@ -18,7 +22,7 @@ export default function AdminLayout() {
             <div className="min-w-0 flex-1">
                 <Topbar onMenuClick={() => setSidebarOpen(true)} />
 
-                <main className="min-w-0 p-4 sm:p-6 lg:p-8">
+                <main ref={revealRef} className="min-w-0 p-4 sm:p-6 lg:p-8">
                     <Outlet />
                 </main>
             </div>
