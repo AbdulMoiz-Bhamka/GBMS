@@ -5,6 +5,7 @@ export const COMPANY_MODULES = [
   { path: '/material-requests', permission: 'inventory.material_request.review' },
   { path: '/suppliers', permission: 'suppliers.view' },
   { path: '/purchase-orders', permission: 'purchasing.view' },
+  { path: '/reports', permission: 'reports.view' },
 ]
 
 export function canSeeCompanyModule(user, permission) {

@@ -168,7 +168,7 @@ export default function InventoryPage({ productType = null }) {
 
   const openCreate = () => {
     setEditingId(null)
-    setForm(emptyProduct)
+    setForm({ ...emptyProduct, product_type: productType || emptyProduct.product_type })
     setError('')
     setSuccess('')
     setFormOpen(true)
@@ -208,7 +208,7 @@ export default function InventoryPage({ productType = null }) {
     const payload = {
       sku: form.sku.trim(),
       product_name: form.product_name.trim(),
-      product_type: form.product_type,
+      product_type: productType || form.product_type,
       category_id: form.category_id ? Number(form.category_id) : null,
       unit_id: Number(form.unit_id),
       description: form.description.trim() || null,
@@ -217,7 +217,7 @@ export default function InventoryPage({ productType = null }) {
       variant_design: form.variant_design.trim() || null,
       variant_size: form.variant_size.trim() || null,
       variant_color: form.variant_color.trim() || null,
-      selling_price: form.product_type === 'FINISHED_GOOD' && form.selling_price !== '' ? form.selling_price : null,
+      selling_price: (productType || form.product_type) === 'FINISHED_GOOD' && form.selling_price !== '' ? form.selling_price : null,
     }
     try {
       if (editingId) {

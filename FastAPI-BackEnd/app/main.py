@@ -14,6 +14,7 @@ from app.modules.goods_receipts.router import router as goods_receipts_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.material_handling.router import router as material_handling_router
 from app.modules.purchasing.router import router as purchasing_router
+from app.modules.reports.router import router as reports_router
 from app.modules.suppliers.router import router as suppliers_router
 from app.modules.users.router import router as users_router
 
@@ -67,3 +68,4 @@ app.include_router(goods_receipts_router, prefix="/api/v1")
 app.include_router(barcodes_router, prefix="/api/v1")
 app.include_router(purchasing_router, prefix="/api/v1")
 app.include_router(suppliers_router, prefix="/api/v1")
+app.include_router(reports_router, prefix="/api/v1")

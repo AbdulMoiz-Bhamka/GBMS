@@ -23,6 +23,7 @@ import PurchaseOrdersPage from './pages/Purchasing/PurchaseOrdersPage'
 import PasswordSecurityPage from './pages/Auth/PasswordSecurityPage'
 import BarcodesPage from './pages/Barcodes/BarcodesPage'
 import MaterialRequestsPage from './pages/Workers/MaterialRequestsPage'
+import ReportsPage from './pages/Reports/ReportsPage'
 import useScrollReveal from './hooks/useScrollReveal'
 
 const links = [
@@ -251,6 +252,9 @@ function App() {
           </Route>
           <Route element={<RoleRoute requiredPermission="purchasing.view" requiresCompany />}>
             <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
+          </Route>
+          <Route element={<RoleRoute requiredPermission="reports.view" requiresCompany />}>
+            <Route path="/reports" element={<ReportsPage />} />
           </Route>
           <Route path="/security" element={<PasswordSecurityPage />} />
         </Route>

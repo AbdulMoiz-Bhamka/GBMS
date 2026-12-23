@@ -1,7 +1,7 @@
 // src/Components/Layout/Sidebar.jsx
 import { NavLink, useLocation } from 'react-router-dom'
 import {
-  ArrowUpRight, BarChart3, Building2, ChevronDown, ClipboardList, Layers3,
+  ArrowUpRight, BarChart3, Building2, ChevronDown, FileChartColumn, Layers3,
   Settings, ShoppingCart, Users, Wallet, Warehouse, X,
 } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
@@ -38,7 +38,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const navigationGroups = [
     { title: 'OVERVIEW', items: [{ label: 'Overview', path: '/dashboard', icon: BarChart3, available: true }] },
     ...(isSuperAdmin ? [{ title: 'PLATFORM', items: [{ label: 'Companies', path: '/companies', icon: Building2, available: true }] }] : []),
-    ...((hasPermission('users.view') || hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('inventory.material_request.review') || hasPermission('suppliers.view') || hasPermission('purchasing.view')) ? [{ title: 'COMPANY', items: [
+    ...((hasPermission('users.view') || hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('inventory.material_request.review') || hasPermission('suppliers.view') || hasPermission('purchasing.view') || hasPermission('reports.view')) ? [{ title: 'COMPANY', items: [
       ...(hasPermission('users.view') ? [{ label: 'Team and access', path: '/users', icon: Users, available: true }] : []),
       ...((hasPermission('inventory.view') || hasPermission('inventory.stock.receive') || hasPermission('inventory.barcode.manage') || hasPermission('inventory.material_request.review')) ? [{
         label: 'Inventory', path: '/inventory', icon: Warehouse, expandable: true,
@@ -52,6 +52,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       }] : []),
       ...(hasPermission('suppliers.view') ? [{ label: 'Suppliers', path: '/suppliers', icon: ShoppingCart, available: true }] : []),
       ...(hasPermission('purchasing.view') ? [{ label: 'Purchase orders', path: '/purchase-orders', icon: ShoppingCart, available: true }] : []),
+      ...(hasPermission('reports.view') ? [{ label: 'Reporting', path: '/reports', icon: FileChartColumn, available: true }] : []),
     ] }] : []),
     ...(!isWorker ? [{
       title: 'COMING SOON',
@@ -61,7 +62,6 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         { label: 'Employees', icon: Users },
         { label: 'Finance', icon: Wallet },
         { label: 'Assets', icon: Building2 },
-        { label: 'Reports', icon: ClipboardList },
       ],
     }] : []),
   ]

@@ -15,7 +15,7 @@ function formatQuantity(value) {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(Number(value || 0))
 }
 
-function InventoryChart({ items = [] }) {
+function InventoryChart({ items = [], title = 'Inventory by product', barClass = 'bg-sky-500' }) {
   const maxQuantity = Math.max(0, ...items.map((item) => Number(item.quantity || 0)))
   const scale = maxQuantity || 1
 
@@ -23,7 +23,7 @@ function InventoryChart({ items = [] }) {
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-slate-800">Inventory by product</h2>
+          <h2 className="font-semibold text-slate-800">{title}</h2>
           <p className="mt-1 text-sm text-slate-500">Current on-hand quantity for active products</p>
         </div>
         <span className="rounded-lg bg-sky-50 p-2 text-sky-700"><Package size={18} /></span>
@@ -45,7 +45,7 @@ function InventoryChart({ items = [] }) {
                   <span className="absolute left-1/2 z-20 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-slate-600" style={{ bottom: `calc(${height}% + 5px)` }}>
                     {formatQuantity(quantity)}
                   </span>
-                  <div className="absolute bottom-0 left-1/2 w-9 -translate-x-1/2 rounded-t-md bg-sky-500 transition-all" style={{ height: `${height}%` }} title={`${item.product_name}: ${formatQuantity(quantity)} ${item.unit}`} />
+                  <div className={`absolute bottom-0 left-1/2 w-9 -translate-x-1/2 rounded-t-md ${barClass} transition-all`} style={{ height: `${height}%` }} title={`${item.product_name}: ${formatQuantity(quantity)} ${item.unit}`} />
                 </div>
                 <span className="mt-2 w-full truncate text-center text-[10px] text-slate-600" title={item.product_name}>{item.product_name}</span>
                 <span className="text-[9px] text-slate-400">{item.unit}</span>
@@ -192,8 +192,9 @@ export default function DashboardPage() {
             <p className="mt-2 text-sm text-slate-500">{overview.workers.active_accounts} active account{overview.workers.active_accounts === 1 ? '' : 's'} enabled</p>
           </article>
         </div>
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
-          <InventoryChart items={overview.inventory.items} />
+        <div className="grid gap-5 xl:grid-cols-3">
+          <InventoryChart title="Raw materials on hand" items={overview.inventory.raw_material_items ?? overview.inventory.items} barClass="bg-sky-500" />
+          <InventoryChart title="Finished goods on hand" items={overview.inventory.finished_good_items ?? []} barClass="bg-emerald-500" />
           <WorkersChart workers={overview.workers} />
         </div>
         <p className="text-right text-xs text-slate-400">Auto-refreshes every 15 seconds{overview.generated_at ? ` · Last updated ${new Date(overview.generated_at).toLocaleTimeString()}` : ''}</p>

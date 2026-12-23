@@ -1160,6 +1160,7 @@ FROM (VALUES
     (N'purchasing.update', N'Edit draft purchase orders'),
     (N'purchasing.submit', N'Submit purchase orders'),
     (N'purchasing.cancel', N'Cancel purchase orders'),
+    (N'reports.view', N'View company reports'),
     (N'inventory.barcode.manage', N'Generate and manage finished-garment barcodes'),
     (N'inventory.stock.receive', N'Receive inventory stock'),
     (N'inventory.stock.issue', N'Issue inventory stock'),

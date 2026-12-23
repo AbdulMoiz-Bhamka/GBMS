@@ -25,6 +25,7 @@ PERMISSION_LABELS = {
     "purchasing.update": "Edit draft purchase orders",
     "purchasing.submit": "Submit purchase orders",
     "purchasing.cancel": "Cancel purchase orders",
+    "reports.view": "View company reports",
     "inventory.barcode.manage": "Generate and manage finished-garment barcodes",
     "inventory.material.scan": "Scan raw material labels",
     "inventory.material.request": "Request a remaining-material label",
@@ -64,6 +65,7 @@ COMPANY_ADMIN_PERMISSIONS = frozenset(
         "purchasing.update",
         "purchasing.submit",
         "purchasing.cancel",
+        "reports.view",
         "inventory.barcode.manage",
         "inventory.material_request.review",
     }

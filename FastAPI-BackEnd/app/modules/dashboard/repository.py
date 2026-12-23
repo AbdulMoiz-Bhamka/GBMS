@@ -16,16 +16,17 @@ def low_stock_count(cursor, company_id):
     ).fetchone()[0]
 
 
-def inventory_chart(cursor, company_id, limit=12):
+def inventory_chart(cursor, company_id, product_type, limit=12):
     return cursor.execute(
         """SELECT TOP (?) p.ProductID, p.ProductName, p.QuantityOnHand,
                   COALESCE(u.Symbol, u.UnitCode)
            FROM dbo.Products AS p
            JOIN dbo.UnitsOfMeasure AS u ON u.UnitID = p.UnitID
-           WHERE p.CompanyID = ? AND p.IsActive = 1 AND p.IsDeleted = 0
+           WHERE p.CompanyID = ? AND p.ProductType = ? AND p.IsActive = 1 AND p.IsDeleted = 0
            ORDER BY p.QuantityOnHand DESC, p.ProductName, p.ProductID""",
         limit,
         company_id,
+        product_type,
     ).fetchall()
 
 

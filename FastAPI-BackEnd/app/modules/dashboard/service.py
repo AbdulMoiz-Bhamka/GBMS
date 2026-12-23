@@ -8,7 +8,8 @@ def company_overview(company_id):
     with database_connection() as connection, database_cursor(connection) as cursor:
         product_total = repository.product_count(cursor, company_id)
         low_stock_total = repository.low_stock_count(cursor, company_id)
-        product_rows = repository.inventory_chart(cursor, company_id)
+        raw_product_rows = repository.inventory_chart(cursor, company_id, "RAW_MATERIAL")
+        finished_product_rows = repository.inventory_chart(cursor, company_id, "FINISHED_GOOD")
         worker_row = repository.worker_counts(cursor, company_id)
         generated_at = repository.snapshot_time(cursor)
 
@@ -32,7 +33,15 @@ def company_overview(company_id):
                     "quantity": float(row[2]),
                     "unit": row[3],
                 }
-                for row in product_rows
+                for row in raw_product_rows + finished_product_rows
+            ],
+            "raw_material_items": [
+                {"product_id": row[0], "product_name": row[1], "quantity": float(row[2]), "unit": row[3]}
+                for row in raw_product_rows
+            ],
+            "finished_good_items": [
+                {"product_id": row[0], "product_name": row[1], "quantity": float(row[2]), "unit": row[3]}
+                for row in finished_product_rows
             ],
         },
         "workers": {
