@@ -291,6 +291,14 @@ def delete_product(company_id, user_id, product_id, authorization_token, confirm
         row = _get_company_product(cursor, company_id, product_id)
         if confirmation_sku.strip().upper() != row[1]:
             raise HTTPException(status_code=422, detail="Enter the product SKU exactly to confirm deletion.")
+        if repository.has_open_purchase_order_for_product(cursor, company_id, product_id):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "This product is linked to a draft or open purchase order and cannot be removed. "
+                    "Cancel or complete the purchase order first."
+                ),
+            )
         result = repository.delete_company_product(cursor, company_id, product_id)
         if result.rowcount != 1:
             raise HTTPException(status_code=409, detail="The product changed while removal was being confirmed. Reload and try again.")

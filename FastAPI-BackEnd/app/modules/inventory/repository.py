@@ -129,6 +129,19 @@ def delete_company_product(cursor, company_id, product_id):
     )
 
 
+def has_open_purchase_order_for_product(cursor, company_id, product_id):
+    return cursor.execute(
+        """SELECT TOP (1) 1
+             FROM dbo.PurchaseOrderItems AS i
+             JOIN dbo.PurchaseOrders AS po
+               ON po.CompanyID = i.CompanyID AND po.PurchaseOrderID = i.PurchaseOrderID
+            WHERE i.CompanyID = ? AND i.ProductID = ?
+              AND po.Status IN (N'DRAFT', N'SUBMITTED', N'PARTIALLY_RECEIVED')""",
+        company_id,
+        product_id,
+    ).fetchone() is not None
+
+
 def insert_product(cursor, company_id, payload):
     return cursor.execute(
         """INSERT INTO dbo.Products
